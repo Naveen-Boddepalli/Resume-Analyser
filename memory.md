@@ -22,8 +22,9 @@ Every number in the paper comes from `research/results/*.json` (rebuilt by `rese
   4. Pushed to origin/main (https://github.com/Naveen-Boddepalli/Resume-Analyser). All four workflows pass on main
      (checked via badge SVGs). Do NOT poll the unauthenticated GitHub API in a loop: it exhausted the 60/h quota.
      Dependabot reports 36 alerts on the default branch (4 critical): review `frontend/package-lock.json` and
-     `backend/requirements.txt` updates. The Render deploy hook fires on push to main; the new backend needs more memory
-     (torch + MiniLM) than a 512 MB plan and the live Vercel demo now expects the new API.
+     `backend/requirements.txt` updates. The Render deploy hook fires on push to main. The served encoder is `OnnxEmbedder`
+     (no torch, one sentence at a time) because torch + MiniLM hung the 512 MB instance; experiments keep
+     `SentenceTransformerEmbedder` (`research/requirements.txt`). Do not batch in `OnnxEmbedder`: it raises peak memory.
   5. Rotate `API_KEY` in backend/.env: it equals the old hard-coded default that sits in git history.
 
 ## Key results (see paper Table II/III and research/results)

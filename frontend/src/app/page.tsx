@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle, Download, Play } from "lucide-react";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
@@ -13,7 +13,7 @@ import { DriversPanel } from "@/components/DriversPanel";
 import { AuditPanel } from "@/components/AuditPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
-import { analyze, type AnalysisResult } from "@/lib/api";
+import { analyze, wakeServer, type AnalysisResult } from "@/lib/api";
 
 const DEMO_JD =
   "Backend Engineer. Requirements: 4+ years of experience building REST APIs in Python. Experience with Docker, " +
@@ -37,6 +37,8 @@ export default function Home() {
   const [results, setResults] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(wakeServer, []);
 
   const handleUpload = (f: File, jd: string) => {
     setFile(f);

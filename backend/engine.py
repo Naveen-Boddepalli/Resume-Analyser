@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 from pathlib import Path
 
-from resumatch import Embedder, EviMatch, HashingEmbedder, SentenceTransformerEmbedder
+from resumatch import Embedder, EviMatch, HashingEmbedder, OnnxEmbedder
 from resumatch.pipeline import DEFAULT_ARTIFACT
 
+logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _engine: EviMatch | None = None
 
@@ -20,7 +22,7 @@ def build_engine(artifact: str | Path = DEFAULT_ARTIFACT, embedder_kind: str | N
         # Lexical stand-in for offline demos and tests. NOT what the artefact was trained with.
         embedder = HashingEmbedder(256)
     else:
-        embedder = SentenceTransformerEmbedder("sentence-transformers/all-MiniLM-L6-v2", 128)
+        embedder = OnnxEmbedder()
     return EviMatch.load(embedder, artifact)
 
 
@@ -30,6 +32,14 @@ def get_engine() -> EviMatch:
         if _engine is None:
             _engine = build_engine()
         return _engine
+
+
+def warm_up() -> None:
+    """Load the model before the first request needs it. A failure is retried by that request."""
+    try:
+        get_engine().embedder.encode(["warm up"])
+    except Exception:
+        logger.exception("Model warm-up failed")
 
 
 def set_engine(engine: EviMatch | None) -> None:

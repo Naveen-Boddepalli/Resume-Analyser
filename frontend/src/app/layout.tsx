@@ -6,8 +6,8 @@ import { ThemeProvider } from "@/components/theme-provider";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AI Placement Readiness Platform",
-  description: "AI-powered platform to analyze resumes and readiness.",
+  title: "EviMatch: evidence-grounded resume screening",
+  description: "Match a resume to a job description, with the sentences behind every score and a built-in bias check.",
 };
 
 export default function RootLayout({

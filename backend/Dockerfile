@@ -3,14 +3,11 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV HF_HOME=/opt/hf
 
-# CPU-only PyTorch keeps the image far smaller than the default CUDA wheels.
-# hadolint ignore=DL3013
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
-
-COPY requirements.txt .
+COPY requirements.txt resumatch/embed.py resumatch/text.py /tmp/build/
 # The sentence encoder is baked into the image so the service starts offline.
-RUN pip install --no-cache-dir -r requirements.txt \
-    && python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
+RUN pip install --no-cache-dir -r /tmp/build/requirements.txt \
+    && cd /tmp && python -c "from build.embed import OnnxEmbedder; OnnxEmbedder().encode(['warm up'])" \
+    && rm -rf /tmp/build
 
 COPY . .
 

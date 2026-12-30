@@ -44,7 +44,8 @@ cp .env.example .env             # optional: API_KEY, CORS_ORIGINS
 uvicorn main:app --reload --port 8000
 ```
 
-The first request downloads the `all-MiniLM-L6-v2` encoder (about 90 MB). Set
+The server loads the `all-MiniLM-L6-v2` encoder (about 90 MB, downloaded once) in the background at startup.
+It runs on ONNX Runtime rather than PyTorch, so the API fits in a 512 MB instance. Set
 `EVIMATCH_EMBEDDER=hashing` for an offline, non-semantic stand-in (demos and tests only).
 
 ### Frontend (Next.js)
@@ -82,7 +83,7 @@ docs/research/       literature review, evaluation protocol and deviation log
 ## Reproducing the experiments
 
 ```bash
-pip install -r backend/requirements.txt pandas matplotlib      # plus data, see data/README.md
+pip install -r research/requirements.txt pandas matplotlib      # plus data, see data/README.md
 python -I research/run_main.py S1        # official split
 python -I research/run_main.py S2        # doubly-disjoint, 5 folds
 python -I research/run_ablation.py S2

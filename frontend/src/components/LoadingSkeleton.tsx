@@ -5,21 +5,27 @@ import { CheckCircle2, CircleDashed, Loader2 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+// A normal analysis finishes well before this; past it, the server is almost certainly starting up.
+const SLOW_AFTER_MS = 10_000;
+
 const STEPS = [
   "Connecting to analysis server",
-  "Parsing your resume",
-  "Analyzing your experience",
-  "Extracting your skills",
-  "Generating recommendations"
+  "Reading the resume",
+  "Removing identity details",
+  "Matching skills and requirements",
+  "Scoring the evidence",
 ];
 
 export function LoadingSkeleton() {
   const [currentStep, setCurrentStep] = useState(0);
+  const [isSlow, setIsSlow] = useState(false);
 
   useEffect(() => {
-    // Even on Render, the backend might already be awake and finish in ~4s. 
-    // We speed through the first few steps quickly so it doesn't look stuck if it finishes fast.
-    // If it's a cold start (~50s), it will just hang on the final "Generating recommendations" step, which is fine!
+    const id = setTimeout(() => setIsSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
     const isLocal = API_URL.includes("localhost") || API_URL.includes("127.0.0.1");
     const intervals = isLocal ? [200, 200, 200, 200] : [800, 1200, 1500, 1500];
     
@@ -45,7 +51,7 @@ export function LoadingSkeleton() {
         <div className="bg-card border shadow-lg rounded-2xl p-6 space-y-6 flex flex-col h-full relative overflow-hidden">
           <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-foreground/5 to-transparent z-10" />
           
-          <h2 className="text-xl font-bold text-center text-foreground">Placement Score</h2>
+          <h2 className="text-xl font-bold text-center text-foreground">Fit score</h2>
           
           <div className="flex flex-col items-center justify-center space-y-4 py-4">
             {/* Fake Gauge */}
@@ -61,7 +67,7 @@ export function LoadingSkeleton() {
           </div>
           
           <div className="space-y-4 pt-4 border-t border-border">
-            {["CGPA", "PROJECTS", "INTERNSHIPS", "CERTIFICATIONS"].map((item, i) => (
+            {["REQUIREMENTS", "SKILLS", "EXPERIENCE", "EDUCATION"].map((item, i) => (
               <div key={i} className="flex justify-between items-center">
                 <span className="text-xs font-semibold text-muted-foreground">{item}</span>
                 <div className="w-8 h-4 bg-slate-200 dark:bg-slate-700 rounded-full" />
@@ -112,6 +118,9 @@ export function LoadingSkeleton() {
                 </div>
               );
             })}
+            <p role="status" className="text-sm text-muted-foreground min-h-10">
+              {isSlow && "The server is starting up after a quiet period. This can take about a minute."}
+            </p>
           </div>
         </div>
       </div>

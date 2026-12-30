@@ -50,6 +50,14 @@ export interface AuditResult {
   interpretation: string;
 }
 
+// Long enough for a sleeping server to start, short enough that nobody waits on a dead one.
+const TIMEOUT_MS = 120_000;
+
+/** Wake the server while the visitor is still reading the page. Failures surface on the real request. */
+export function wakeServer(): void {
+  void fetch(`${API_URL}/health`).catch(() => undefined);
+}
+
 function headers(): HeadersInit {
   const key = process.env.NEXT_PUBLIC_API_KEY;
   return key ? { "X-API-Key": key } : {};
@@ -60,7 +68,22 @@ async function post<T>(path: string, file: File, jobDescription: string, redact:
   body.append("file", file);
   body.append("job_description", jobDescription);
   body.append("redact", String(redact));
-  const res = await fetch(`${API_URL}${path}`, { method: "POST", headers: headers(), body });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: headers(),
+      body,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    const timedOut = err instanceof DOMException && err.name === "TimeoutError";
+    throw new Error(
+      timedOut
+        ? "The analysis server took too long to respond. Please try again in a minute."
+        : "Could not reach the analysis server. Please try again in a minute.",
+    );
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     const detail = typeof err.detail === "string" ? err.detail : `Request failed (${res.status})`;
