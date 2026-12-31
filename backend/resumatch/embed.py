@@ -6,7 +6,7 @@ import hashlib
 import pickle
 import re
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -20,10 +20,69 @@ class Embedder(Protocol):
         """Return L2-normalised float32 embeddings, shape ``(len(texts), dim)``."""
 
 
-class SentenceTransformerEmbedder:
-    """Wraps a ``sentence-transformers`` model (loaded lazily)."""
+MINILM = "sentence-transformers/all-MiniLM-L6-v2"
+MINILM_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 
-    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2", max_seq_length: int = 128):
+
+class OnnxEmbedder:
+    """MiniLM through ONNX Runtime: the served encoder.
+
+    Same weights, tokenizer and mean pooling as ``SentenceTransformerEmbedder``, without importing
+    PyTorch, whose memory use is too large for a 512 MB instance.
+    """
+
+    def __init__(self, model_name: str = MINILM, max_seq_length: int = 128, revision: str = MINILM_REVISION):
+        self.model_name = model_name
+        self.name = f"{model_name}@{max_seq_length}"
+        self.max_seq_length = max_seq_length
+        self.revision = revision
+        self._session: Any = None
+        self._tokenizer: Any = None
+
+    def _load(self) -> None:  # pragma: no cover - needs model download
+        if self._session is not None:
+            return
+        import onnxruntime as ort
+        from huggingface_hub import hf_hub_download
+        from tokenizers import Tokenizer
+
+        tokenizer = Tokenizer.from_file(hf_hub_download(self.model_name, "tokenizer.json", revision=self.revision))
+        tokenizer.enable_truncation(max_length=self.max_seq_length)
+        tokenizer.no_padding()
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        # The arena keeps peak-sized buffers for the life of the process; small instances cannot afford that.
+        options.enable_cpu_mem_arena = False
+        path = hf_hub_download(self.model_name, "onnx/model.onnx", revision=self.revision)
+        self._tokenizer = tokenizer
+        self._session = ort.InferenceSession(path, options, providers=["CPUExecutionProvider"])
+
+    def encode(self, texts: list[str]) -> np.ndarray:  # pragma: no cover - needs model download
+        if not texts:
+            return np.zeros((0, 1), dtype=np.float32)
+        self._load()
+        # One text at a time: no padding, so peak memory stays flat however many sentences a request has.
+        # On CPU this is also faster than batching short sentences.
+        rows = []
+        for text in texts:
+            enc = self._tokenizer.encode(text)
+            hidden = self._session.run(
+                ["last_hidden_state"],
+                {
+                    "input_ids": np.array([enc.ids], dtype=np.int64),
+                    "attention_mask": np.array([enc.attention_mask], dtype=np.int64),
+                    "token_type_ids": np.array([enc.type_ids], dtype=np.int64),
+                },
+            )[0]
+            pooled = hidden[0].mean(axis=0)
+            rows.append(pooled / max(float(np.linalg.norm(pooled)), 1e-12))
+        return np.stack(rows).astype(np.float32)
+
+
+class SentenceTransformerEmbedder:
+    """Wraps a ``sentence-transformers`` model (loaded lazily). Used by the experiments in ``research/``."""
+
+    def __init__(self, model_name: str = MINILM, max_seq_length: int = 128):
         self.model_name = model_name
         self.name = f"{model_name}@{max_seq_length}"
         self.max_seq_length = max_seq_length

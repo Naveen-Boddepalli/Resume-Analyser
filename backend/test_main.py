@@ -1,7 +1,11 @@
 """API contract tests. The engine is built from scratch with a lexical stand-in embedder."""
 
 import io
+import subprocess  # nosec B404
+import sys
+import threading
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -107,3 +111,19 @@ def test_api_key_enforced_when_configured():
     config.API_KEY = "secret"
     assert client.get("/model").status_code == 403
     assert client.get("/model", headers={"X-API-Key": "secret"}).status_code == 200
+
+
+def test_served_encoder_does_not_import_torch():
+    # torch alone nearly fills the 512 MB production instance.
+    code = "import sys, main, engine; engine.build_engine(); sys.exit('torch' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parent).returncode == 0
+
+
+def test_health_answers_while_the_model_is_still_loading(monkeypatch):
+    release = threading.Event()
+    monkeypatch.setattr("main.warm_up", release.wait)
+    try:
+        with TestClient(app) as live:
+            assert live.get("/health").status_code == 200
+    finally:
+        release.set()

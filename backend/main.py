@@ -9,6 +9,9 @@ Design choices
 from __future__ import annotations
 
 import secrets
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import numpy as np
@@ -20,7 +23,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 import config
-from engine import get_engine
+from engine import get_engine, warm_up
 from llm import llm_narrative
 from parser import MAX_BYTES, ResumeParseError, extract_text, looks_like_resume
 from resumatch import VERSION
@@ -28,10 +31,19 @@ from resumatch.fairness import NAMES, PROXIES, with_line, with_name
 from resumatch.model import DECISIONS
 from summary import build_summary
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # In the background, so the port opens at once and /health answers while the model loads.
+    threading.Thread(target=warm_up, daemon=True).start()
+    yield
+
+
 app = FastAPI(
     title="EviMatch API",
     version=VERSION,
     description="Evidence-grounded, bias-audited resume-job matching. Decision support only.",
+    lifespan=lifespan,
 )
 limiter = Limiter(key_func=get_remote_address, default_limits=[config.RATE_LIMIT])
 app.state.limiter = limiter

@@ -1,0 +1,3 @@
+# The experiments encode with PyTorch; the served API uses ONNX Runtime instead.
+-r ../backend/requirements.txt
+sentence-transformers>=3.0

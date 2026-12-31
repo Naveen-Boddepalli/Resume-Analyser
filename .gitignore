@@ -81,3 +81,6 @@ paper/*.bbl
 paper/*.blg
 paper/*.out
 research/results/*DEV*
+
+# Claude Code
+.claude/
