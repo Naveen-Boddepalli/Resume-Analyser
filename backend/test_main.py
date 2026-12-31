@@ -1,6 +1,7 @@
 """API contract tests. The engine is built from scratch with a lexical stand-in embedder."""
 
 import io
+import os
 import subprocess  # nosec B404
 import sys
 import threading
@@ -127,3 +128,11 @@ def test_health_answers_while_the_model_is_still_loading(monkeypatch):
             assert live.get("/health").status_code == 200
     finally:
         release.set()
+
+
+@pytest.mark.skipif("CORS_ORIGINS" in os.environ, reason="origins overridden by the environment")
+def test_live_site_may_call_the_api_from_a_browser():
+    site = "https://resume-analyser-pink-rho.vercel.app"
+    preflight = {"Origin": site, "Access-Control-Request-Method": "POST"}
+    assert client.options("/analyze", headers=preflight).headers["access-control-allow-origin"] == site
+    assert "access-control-allow-origin" not in client.get("/health", headers={"Origin": "https://example.com"}).headers
