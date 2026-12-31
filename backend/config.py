@@ -7,7 +7,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 API_KEY = os.getenv("API_KEY", "")  # empty -> authentication disabled (local development)
-CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
+# The deployed site is a default so the public demo works without any setting on the host.
+DEFAULT_ORIGINS = "http://localhost:3000,https://resume-analyser-pink-rho.vercel.app"
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", DEFAULT_ORIGINS).split(",") if o.strip()]
 RATE_LIMIT = os.getenv("RATE_LIMIT", "30/minute")
 MAX_RANK_FILES = int(os.getenv("MAX_RANK_FILES", "25"))
 
